@@ -1,6 +1,7 @@
+import os
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from math import isfinite
 
 from model.predict import predict_student_performance
 from utils.recommendations import generate_recommendations
@@ -13,6 +14,7 @@ from database import db, PredictionHistory
 
 app = Flask(__name__)
 
+# Allow React frontend to communicate with Flask backend
 CORS(app)
 
 
@@ -25,14 +27,13 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 db.init_app(app)
 
-
 # Create database tables
 with app.app_context():
     db.create_all()
 
 
 # ============================================================
-# HOME / API STATUS
+# HOME / HEALTH CHECK
 # ============================================================
 
 @app.route("/", methods=["GET"])
@@ -45,67 +46,6 @@ def home():
 
 
 # ============================================================
-# INPUT VALIDATION
-# ============================================================
-
-def validate_input(data):
-    """
-    Validate student input values.
-
-    Returns:
-        None if everything is valid
-        Error message string if validation fails
-    """
-
-    ranges = {
-
-        "study_hours": (0, 12),
-
-        "attendance_pct": (0, 100),
-
-        "previous_score": (0, 100),
-
-        "assignment_completion": (0, 100),
-
-        "sleep_hours": (0, 12),
-
-        "participation": (1, 10),
-
-        "previous_performance": (1, 10),
-
-    }
-
-
-    for field, (minimum, maximum) in ranges.items():
-
-        value = data[field]
-
-        try:
-
-            number = float(value)
-
-        except (ValueError, TypeError):
-
-            return f"{field} must be a numeric value."
-
-
-        if not isfinite(number):
-
-            return f"{field} must be a valid number."
-
-
-        if number < minimum or number > maximum:
-
-            return (
-                f"{field} must be between "
-                f"{minimum} and {maximum}."
-            )
-
-
-    return None
-
-
-# ============================================================
 # PREDICTION API
 # ============================================================
 
@@ -114,76 +54,43 @@ def predict():
 
     try:
 
-        # ----------------------------------------------------
-        # GET JSON DATA
-        # ----------------------------------------------------
-
+        # Get JSON data
         data = request.get_json()
 
         if not data:
 
             return jsonify({
-                "error": "No JSON data received."
+                "error": "No JSON data received"
             }), 400
 
 
         # ----------------------------------------------------
-        # REQUIRED FIELDS
+        # REQUIRED INPUT FIELDS
         # ----------------------------------------------------
 
         required_fields = [
-
             "study_hours",
-
             "attendance_pct",
-
             "previous_score",
-
             "assignment_completion",
-
             "sleep_hours",
-
             "participation",
-
             "previous_performance"
-
         ]
 
 
-        # ----------------------------------------------------
-        # CHECK REQUIRED FIELDS
-        # ----------------------------------------------------
-
+        # Check whether all fields are present
         for field in required_fields:
 
             if field not in data:
 
                 return jsonify({
-
-                    "error":
-                        f"Missing required field: {field}"
-
+                    "error": f"Missing field: {field}"
                 }), 400
 
 
         # ----------------------------------------------------
-        # VALIDATE RANGES
-        # ----------------------------------------------------
-
-        validation_error = validate_input(data)
-
-        if validation_error:
-
-            return jsonify({
-
-                "error":
-                    validation_error
-
-            }), 400
-
-
-        # ----------------------------------------------------
-        # CONVERT INPUT VALUES
+        # CONVERT INPUT VALUES TO FLOAT
         # ----------------------------------------------------
 
         input_data = {
@@ -198,9 +105,7 @@ def predict():
                 float(data["previous_score"]),
 
             "assignment_completion":
-                float(
-                    data["assignment_completion"]
-                ),
+                float(data["assignment_completion"]),
 
             "sleep_hours":
                 float(data["sleep_hours"]),
@@ -209,10 +114,7 @@ def predict():
                 float(data["participation"]),
 
             "previous_performance":
-                float(
-                    data["previous_performance"]
-                )
-
+                float(data["previous_performance"])
         }
 
 
@@ -220,21 +122,8 @@ def predict():
         # MACHINE LEARNING PREDICTION
         # ----------------------------------------------------
 
-        prediction, confidence = (
-            predict_student_performance(
-                input_data
-            )
-        )
-
-
-        # Convert confidence to float
-        confidence = float(confidence)
-
-
-        # Make sure confidence stays between 0 and 1
-        confidence = max(
-            0.0,
-            min(1.0, confidence)
+        prediction, confidence = predict_student_performance(
+            input_data
         )
 
 
@@ -242,50 +131,36 @@ def predict():
         # AI RECOMMENDATIONS
         # ----------------------------------------------------
 
-        recommendations = (
-            generate_recommendations(
-                input_data
-            )
+        recommendations = generate_recommendations(
+            input_data
         )
 
 
         # ----------------------------------------------------
-        # SAVE PREDICTION
+        # SAVE RESULT TO DATABASE
         # ----------------------------------------------------
 
         history = PredictionHistory(
 
-            study_hours=
-                input_data["study_hours"],
+            study_hours=input_data["study_hours"],
 
-            attendance_pct=
-                input_data["attendance_pct"],
+            attendance_pct=input_data["attendance_pct"],
 
-            previous_score=
-                input_data["previous_score"],
+            previous_score=input_data["previous_score"],
 
             assignment_completion=
-                input_data[
-                    "assignment_completion"
-                ],
+                input_data["assignment_completion"],
 
-            sleep_hours=
-                input_data["sleep_hours"],
+            sleep_hours=input_data["sleep_hours"],
 
-            participation=
-                input_data["participation"],
+            participation=input_data["participation"],
 
             previous_performance=
-                input_data[
-                    "previous_performance"
-                ],
+                input_data["previous_performance"],
 
-            prediction=
-                prediction,
+            prediction=prediction,
 
-            confidence=
-                confidence
-
+            confidence=float(confidence)
         )
 
 
@@ -295,41 +170,34 @@ def predict():
 
 
         # ----------------------------------------------------
-        # API RESPONSE
+        # RETURN PREDICTION RESULT
         # ----------------------------------------------------
 
         return jsonify({
-
-            "status": "success",
 
             "prediction":
                 prediction,
 
             "confidence":
-                round(confidence, 4),
+                round(float(confidence), 4),
 
             "confidence_percentage":
-                round(
-                    confidence * 100,
-                    2
-                ),
+                round(float(confidence) * 100, 2),
 
             "recommendations":
                 recommendations,
 
             "message":
-                "Prediction saved successfully."
+                "Prediction saved successfully"
 
-        }), 200
+        })
 
 
     # --------------------------------------------------------
-    # NUMERIC ERROR
+    # INVALID NUMERIC INPUT
     # --------------------------------------------------------
 
     except ValueError:
-
-        db.session.rollback()
 
         return jsonify({
 
@@ -346,11 +214,6 @@ def predict():
     except Exception as e:
 
         db.session.rollback()
-
-        print(
-            "Prediction Error:",
-            str(e)
-        )
 
         return jsonify({
 
@@ -369,13 +232,9 @@ def history():
 
     try:
 
-        records = (
-            PredictionHistory.query
-            .order_by(
-                PredictionHistory.created_at.desc()
-            )
-            .all()
-        )
+        records = PredictionHistory.query.order_by(
+            PredictionHistory.created_at.desc()
+        ).all()
 
 
         result = []
@@ -414,9 +273,7 @@ def history():
 
                 "confidence":
                     round(
-                        float(
-                            record.confidence
-                        ) * 100,
+                        float(record.confidence) * 100,
                         2
                     ),
 
@@ -424,7 +281,6 @@ def history():
                     record.created_at.strftime(
                         "%Y-%m-%d %H:%M:%S"
                     )
-
             })
 
 
@@ -439,15 +295,10 @@ def history():
             "history":
                 result
 
-        }), 200
+        })
 
 
     except Exception as e:
-
-        print(
-            "History Error:",
-            str(e)
-        )
 
         return jsonify({
 
@@ -466,46 +317,29 @@ def dashboard():
 
     try:
 
-        records = (
-            PredictionHistory.query.all()
-        )
+        records = PredictionHistory.query.all()
 
 
+        # Total predictions
         total_predictions = len(records)
 
+
+        # Category counters
         excellent = 0
-
         good = 0
-
         average = 0
-
         needs_improvement = 0
 
 
-        # ----------------------------------------------------
-        # COUNT PREDICTION CATEGORIES
-        # ----------------------------------------------------
-
+        # Count prediction categories
         for record in records:
 
-            category = str(
-                record.prediction
-            ).lower().strip()
+            category = record.prediction.lower()
 
 
             if "excellent" in category:
 
                 excellent += 1
-
-
-            elif "needs improvement" in category:
-
-                needs_improvement += 1
-
-
-            elif "improvement" in category:
-
-                needs_improvement += 1
 
 
             elif "good" in category:
@@ -516,6 +350,67 @@ def dashboard():
             elif "average" in category:
 
                 average += 1
+
+
+            elif (
+                "needs" in category
+                or "improvement" in category
+            ):
+
+                needs_improvement += 1
+
+
+        # ----------------------------------------------------
+        # LATEST PREDICTION
+        # ----------------------------------------------------
+
+        latest_record = PredictionHistory.query.order_by(
+            PredictionHistory.created_at.desc()
+        ).first()
+
+
+        latest_prediction = None
+
+
+        if latest_record:
+
+            latest_prediction = {
+
+                "id":
+                    latest_record.id,
+
+                "study_hours":
+                    latest_record.study_hours,
+
+                "attendance_pct":
+                    latest_record.attendance_pct,
+
+                "previous_score":
+                    latest_record.previous_score,
+
+                "assignment_completion":
+                    latest_record.assignment_completion,
+
+                "sleep_hours":
+                    latest_record.sleep_hours,
+
+                "participation":
+                    latest_record.participation,
+
+                "previous_performance":
+                    latest_record.previous_performance,
+
+                "prediction":
+                    latest_record.prediction,
+
+                "confidence":
+                    float(latest_record.confidence),
+
+                "created_at":
+                    latest_record.created_at.strftime(
+                        "%Y-%m-%d %H:%M:%S"
+                    )
+            }
 
 
         # ----------------------------------------------------
@@ -540,17 +435,30 @@ def dashboard():
                 average,
 
             "needs_improvement":
-                needs_improvement
+                needs_improvement,
 
-        }), 200
+            "distribution": {
+
+                "Excellent":
+                    excellent,
+
+                "Good":
+                    good,
+
+                "Average":
+                    average,
+
+                "Needs Improvement":
+                    needs_improvement
+            },
+
+            "latest_prediction":
+                latest_prediction
+
+        })
 
 
     except Exception as e:
-
-        print(
-            "Dashboard Error:",
-            str(e)
-        )
 
         return jsonify({
 
@@ -561,46 +469,28 @@ def dashboard():
 
 
 # ============================================================
-# HEALTH CHECK
-# ============================================================
-
-@app.route("/health", methods=["GET"])
-def health():
-
-    return jsonify({
-
-        "status":
-            "healthy",
-
-        "service":
-            "SmartPredict AI Backend",
-
-        "database":
-            "connected"
-
-    }), 200
-
-
-# ============================================================
 # RUN FLASK SERVER
 # ============================================================
 
 if __name__ == "__main__":
 
-    print()
-    print("=" * 55)
-    print("       SmartPredict AI Backend")
-    print("=" * 55)
-    print("API     : http://127.0.0.1:5000")
-    print("Health  : http://127.0.0.1:5000/health")
-    print("Predict : http://127.0.0.1:5000/predict")
-    print("History : http://127.0.0.1:5000/history")
-    print("Dashboard: http://127.0.0.1:5000/dashboard")
-    print("=" * 55)
-    print()
+    # Render provides the PORT environment variable.
+    # When running locally, port 5000 will be used.
+
+    port = int(
+        os.environ.get(
+            "PORT",
+            5000
+        )
+    )
+
 
     app.run(
-        debug=True,
-        host="127.0.0.1",
-        port=5000
+
+        debug=False,
+
+        # IMPORTANT FOR RENDER
+        host="0.0.0.0",
+
+        port=port
     )
