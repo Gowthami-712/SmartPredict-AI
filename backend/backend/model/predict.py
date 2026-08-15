@@ -1,0 +1,24 @@
+import joblib
+import pandas as pd
+
+
+MODEL_PATH = "model/smartpredict_model.pkl"
+
+model_data = joblib.load(MODEL_PATH)
+
+model = model_data["model"]
+features = model_data["features"]
+
+
+def predict_student_performance(input_data):
+    input_df = pd.DataFrame(
+        [input_data],
+        columns=features
+    )
+
+    prediction = model.predict(input_df)[0]
+
+    probabilities = model.predict_proba(input_df)[0]
+    confidence = float(max(probabilities))
+
+    return prediction, confidence

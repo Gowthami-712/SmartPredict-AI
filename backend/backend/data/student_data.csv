@@ -1,0 +1,31 @@
+study_hours,attendance_pct,previous_score,assignment_completion,sleep_hours,participation,previous_performance,performance
+2,60,45,50,5,4,4,Needs Improvement
+1.5,55,40,45,5,3,3,Needs Improvement
+2.5,68,52,60,6,5,5,Average
+3,72,58,65,6,6,5,Average
+3.5,75,62,70,6.5,6,6,Average
+4,78,68,75,7,7,6,Good
+4.5,80,70,80,7,7,7,Good
+5,82,74,85,7,8,7,Good
+5.5,85,78,88,7.5,8,8,Good
+6,88,82,90,8,8,8,Excellent
+6.5,90,86,92,8,9,9,Excellent
+7,92,90,95,8,9,9,Excellent
+7.5,95,94,98,8,10,10,Excellent
+8,96,97,100,8,10,10,Excellent
+2,65,48,55,5.5,4,4,Needs Improvement
+3,70,55,62,6,5,5,Average
+4,76,65,72,7,6,6,Good
+5,84,76,86,7.5,8,8,Good
+6,87,85,91,8,9,8,Excellent
+7,94,92,97,8,10,9,Excellent
+2.5,62,50,58,6,5,4,Needs Improvement
+3.2,74,60,68,6.5,6,6,Average
+4.2,79,69,78,7,7,7,Good
+5.2,83,77,84,7.5,8,7,Good
+6.2,89,84,93,8,9,9,Excellent
+7.2,93,91,96,8,10,10,Excellent
+1.8,58,42,48,5,3,3,Needs Improvement
+2.8,69,54,61,6,5,5,Average
+3.8,77,64,73,7,7,6,Good
+5.8,86,80,89,7.5,9,8,Excellent
